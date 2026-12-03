@@ -82,6 +82,23 @@ impl InputDevice for WindowsInput {
         }
         match event.pointer_type {
             PointerType::Pen => {
+                // Pen-specific flags: mirror what the working spike sent.
+let mut pen_pointer_flags = pointer_flags;
+match event.event_type {
+    PointerEventType::DOWN => {
+        pen_pointer_flags |= POINTER_FLAG_FIRSTBUTTON;
+    }
+    PointerEventType::MOVE | PointerEventType::OVER | PointerEventType::ENTER => {
+        // While the pen is touching the screen, report the primary button held.
+        if let Button::PRIMARY = event.buttons {
+            pen_pointer_flags |= POINTER_FLAG_INCONTACT | POINTER_FLAG_FIRSTBUTTON;
+        }
+    }
+    PointerEventType::UP => {
+        pen_pointer_flags |= POINTER_FLAG_INRANGE;
+    }
+    _ => {}
+}
                 unsafe {
                     let mut pointer_type_info = POINTER_TYPE_INFO {
                         type_: PT_PEN,
@@ -92,7 +109,7 @@ impl InputDevice for WindowsInput {
                             pointerType: PT_PEN,
                             pointerId: event.pointer_id as u32,
                             frameId: 0,
-                            pointerFlags: pointer_flags,
+                            pointerFlags: pen_pointer_flags,
                             sourceDevice: 0 as *mut winapi::ctypes::c_void, //maybe use syntheticPointerDeviceHandle here but works with 0
                             hwndTarget: 0 as HWND,
                             ptPixelLocation: POINT { x: x, y: y },
